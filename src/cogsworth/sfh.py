@@ -25,7 +25,7 @@ from cogsworth.citations import CITATIONS
 
 
 __all__ = ["StarFormationHistory", "CompositeStarFormationHistory",
-           "DistributionFunctionBasedSFH", "Wagg2022",
+           "DistributionFunctionBasedSFH", "QuasiIsothermalDisk", "Wagg2022",
            "Frankel2018SFH", "LowAlphaDiscWagg2022", "HighAlphaDiscWagg2022", "BulgeWagg2022",
            "MilkyWayBarSormani2022",
            "BurstUniformDisc", "ConstantUniformDisc", "ConstantPlummerSphere",
@@ -1565,6 +1565,117 @@ class DistributionFunctionBasedSFH(StarFormationHistory):
 
         # compute the metallicity given the other values
         self.get_metallicity()
+
+
+class QuasiIsothermalDisk(DistributionFunctionBasedSFH):      # pragma: no cover
+    """A quasi-isothermal distribution function with parameters from
+    `Sanders & Binney 2015 <https://ui.adsabs.harvard.edu/abs/2015MNRAS.449.3479S/abstract>`_.
+
+    Parameters are the same as :class:`DistributionFunctionBasedSFH` but additionally with the following:
+
+    Parameters
+    ----------
+    potential : :class:`~agama.Potential` or :class:`Potential <gala.potential.potential.PotentialBase>`
+        Galactic potential, by default :class:`~gala.potential.potential.MilkyWayPotential2022`
+    tsfr : :class:`~astropy.units.Quantity` [time], optional
+        Star formation timescale, by default 6.8*u.Gyr
+    Fm : `int`, optional
+        Metallicity at centre of disc at tm, by default -1
+    gradient : :class:`~astropy.units.Quantity` [1/length], optional
+        Metallicity gradient, by default -0.075/u.kpc
+    Rnow : :class:`~astropy.units.Quantity` [length], optional
+        Radius at which present day metallicity is solar, by default 8.7*u.kpc
+    gamma : `float`, optional
+        Time dependence of chemical enrichment, by default 0.3
+    zsun : `float`, optional
+        Solar metallicity, by default 0.0142
+    galaxy_age : :class:`~astropy.units.Quantity` [time], optional
+        Maximum lookback time, by default 12*u.Gyr
+    Rdisk : `float`, optional
+        Scale radius of the disc surface density in kpc, by default 3.45
+    Rsigmar : `float`, optional
+        Scale radius of the radial velocity dispersion in kpc, by default 7.8
+    Rsigmaz : `float`, optional
+        Scale radius of the vertical velocity dispersion in kpc, by default 7.8
+    sigmar0 : `float`, optional
+        Radial velocity dispersion normalisation in kpc/Myr, by default 48.3 km/s
+    sigmaz0 : `float`, optional
+        Vertical velocity dispersion normalisation in kpc/Myr, by default 30.7 km/s
+    Sigma0 : `float`, optional
+        Surface density normalisation, by default 1.0
+    """
+    def __init__(self, potential=None, tsfr=6.8 * u.Gyr, Fm=-1, gradient=-0.075 / u.kpc, Rnow=8.7 * u.kpc,
+                 gamma=0.3, zsun=0.0142, galaxy_age=12 * u.Gyr,
+                 Rdisk=3.45, Rsigmar=7.8, Rsigmaz=7.8,
+                 sigmar0=(48.3 * u.km / u.s).decompose(galactic).value,
+                 sigmaz0=(30.7 * u.km / u.s).decompose(galactic).value, Sigma0=1.,
+                 **kwargs):
+        # star formation parameters
+        self.tsfr = tsfr
+        self.Fm = Fm
+        self.gradient = gradient
+        self.Rnow = Rnow
+        self.gamma = gamma
+        self.zsun = zsun
+        self.galaxy_age = galaxy_age
+
+        # pos vel distribution function parameters
+        self.Rdisk = Rdisk
+        self.Rsigmar = Rsigmar
+        self.Rsigmaz = Rsigmaz
+        self.sigmar0 = sigmar0
+        self.sigmaz0 = sigmaz0
+        self.Sigma0 = Sigma0
+
+        potential = gp.MilkyWayPotential2022() if potential is None else potential
+        df = dict(type="QuasiIsothermal", Rdisk=Rdisk, Rsigmar=Rsigmar, Rsigmaz=Rsigmaz,
+                  sigmar0=sigmar0, sigmaz0=sigmaz0, Sigma0=Sigma0)
+        super().__init__(potential=potential, df=df, **kwargs)
+
+    def draw_lookback_times(self, size, component="low_alpha_disc"):
+        """Inverse CDF sampling of lookback times. low_alpha and high_alpha discs uses
+        `Frankel+2018 <https://ui.adsabs.harvard.edu/abs/2018ApJ...865...96F/abstract>`_ Eq. 4,
+        separated and normalised at 8 Gyr. The bulge matches the distribution in Fig. 7 of
+        `Bovy+19 <https://ui.adsabs.harvard.edu/abs/2019MNRAS.490.4740B/abstract>`_ but accounts
+        for sample's bias.
+
+        Parameters
+        ----------
+        size : `int`
+            How many times to draw
+        component : `str`
+            Which component of the Milky Way
+
+        Returns
+        -------
+        tau : :class:`~astropy.units.Quantity` [time]
+            Random lookback times
+        """
+        if component == "low_alpha_disc":
+            U = np.random.rand(size)
+            norm = 1 / quad(lambda x: np.exp(-(self.galaxy_age.value - x) / self.tsfr.value), 0, 8)[0]
+            tau = self.tsfr * np.log((U * np.exp(self.galaxy_age / self.tsfr)) / (norm * self.tsfr.value) + 1)
+        elif component == "high_alpha_disc":
+            U = np.random.rand(size)
+            norm = 1 / quad(lambda x: np.exp(-(self.galaxy_age.value - x) / self.tsfr.value), 8, 12)[0]
+            tau = self.tsfr * np.log((U * np.exp(self.galaxy_age / self.tsfr)) / (norm * self.tsfr.value)
+                                     + np.exp(8 * u.Gyr / self.tsfr))
+        elif component == "bulge":
+            tau = beta.rvs(a=2, b=3, loc=6, scale=6, size=size) * u.Gyr
+        self._tau = tau
+        return self._tau
+
+    def get_metallicity(self):
+        """Compute metallicities using the
+        `Frankel+2018 <https://ui.adsabs.harvard.edu/abs/2018ApJ...865...96F/abstract>`_ relation.
+
+        Returns
+        -------
+        Z : :class:`~astropy.units.Quantity` [dimensionless]
+            Metallicities
+        """
+        self._Z = _frankel2018_metallicity_relation(self)
+        return self._Z
 
 
 class SandersBinney2015Component(DistributionFunctionBasedSFH):
