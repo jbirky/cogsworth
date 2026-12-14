@@ -213,6 +213,7 @@ class Population():
         self._escaped = None
         self._observables = None
         self._bin_nums = None
+        self.initial_phase_space = None
 
         self.__citations__ = ["cogsworth", "cosmic", "gala"]
 
@@ -354,6 +355,8 @@ class Population():
 
         if self._initial_galaxy is not None:
             new_pop._initial_galaxy = self._initial_galaxy[self._galaxy_inds(bin_nums, inds)]
+        if self.initial_phase_space is not None:
+            new_pop.initial_phase_space = self.initial_phase_space[self._galaxy_inds(bin_nums, inds)]
         if self._initial_binaries is not None:
             new_pop._initial_binaries = self._initial_binaries.loc[bin_nums]
 
@@ -1300,6 +1303,7 @@ class Population():
                                     vel=[a.to(u.km/u.s).value for a in [self.initial_galaxy.v_x,
                                                                         self.initial_galaxy.v_y,
                                                                         self.initial_galaxy.v_z]] * u.km/u.s)
+        self.initial_phase_space = w0s
 
         # randomly drawn phase and inclination angles as necessary
         for col in ["phase_sn_1", "phase_sn_2"]:
@@ -2170,6 +2174,19 @@ def load(file_name, parts=["initial_binaries", "initial_galaxy", "stellar_evolut
 
     if "initial_galaxy" in parts:
         p.initial_galaxy
+        
+        v_phi = (p.initial_galaxy.v_T / p.initial_galaxy.rho)
+        v_X = (p.initial_galaxy.v_R * np.cos(p.initial_galaxy.phi)
+               - p.initial_galaxy.rho * np.sin(p.initial_galaxy.phi) * v_phi)
+        v_Y = (p.initial_galaxy.v_R * np.sin(p.initial_galaxy.phi)
+               + p.initial_galaxy.rho * np.cos(p.initial_galaxy.phi) * v_phi)
+
+        # combine the representation and differentials into a Gala PhaseSpacePosition
+        p.initial_phase_space = gd.PhaseSpacePosition(pos=[a.to(u.kpc).value for a in [p.initial_galaxy.x,
+                                                                     p.initial_galaxy.y,
+                                                                     p.initial_galaxy.z]] * u.kpc,
+                                                      vel=[a.to(u.km/u.s).value for a in [v_X, v_Y,
+                                                                     p.initial_galaxy.v_z]] * u.km/u.s)
 
     if "stellar_evolution" in parts:
         p.kick_info
