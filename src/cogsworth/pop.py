@@ -758,8 +758,10 @@ class Population():
         secondary_orbits : :class:`~gala.dynamics.Orbit`, shape (len(self),)
             The orbits of the secondary stars in the population
         """
-        order = np.argsort(np.concatenate((self.bin_nums[~self.disrupted], self.bin_nums[self.disrupted])))
-        return np.concatenate((self.primary_orbits[~self.disrupted], self.orbits[len(self):]))[order] 
+        # same as the primary, except for disrupted binaries (matches final_secondary_pos)
+        inds = np.arange(len(self))
+        inds[self.disrupted] = np.arange(len(self), len(self) + self.disrupted.sum())
+        return self.orbits[inds]
 
     @property
     def classes(self):
@@ -2359,6 +2361,16 @@ def concat(*pops):
         if all(label is not None for label in labels):
             final_pop._initial_galaxy._bin_num = np.concatenate([label + offset
                                                                  for label, offset in zip(labels, offsets)])
+
+    # combine the initial phase space, in the same order as the binaries
+    if final_pop.initial_phase_space is not None:
+        w0s = [pop.initial_phase_space for pop in pops]
+        if any(w0 is None for w0 in w0s):
+            raise ValueError("Some populations do not have an initial phase space, but the first does")
+        final_pop.initial_phase_space = gd.PhaseSpacePosition(
+            pos=np.hstack([w0.pos.xyz.to(u.kpc) for w0 in w0s]),
+            vel=np.hstack([w0.vel.d_xyz.to(u.km / u.s) for w0 in w0s])
+        )
 
     # set the final positions and velocities if they were loaded
     if bound_pos is not None:

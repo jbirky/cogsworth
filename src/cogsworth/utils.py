@@ -163,7 +163,9 @@ _deps = {
     "healpy": ("healpy", "healpix maps"),
     "gaiaunlimited": ("gaiaunlimited", "Gaia observation predictions"),
     "gaiamock": ("gaiamock", "Gaia astrometry predictions"),
-    "agama": ("agama", "action-based potentials"),
+    "agama": ("agama", "action-based potentials and calculating actions"),
+    "galpy": (["galpy.orbit", "galpy.actionAngle", "galpy.potential"], "calculating actions"),
+    "threadpoolctl": ("threadpoolctl", "calculating actions with galpy"),
     "legwork": ("legwork", "LISA gravitational wave predictions"),
     "pynbody": ("pynbody", "loading hydrodynamical snapshots"),
     "matplotlib": (["matplotlib", "matplotlib.pyplot"], "visualisation")

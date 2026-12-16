@@ -41,6 +41,8 @@ gaia = [
 ]
 actions = [
     "agama",
+    "galpy",
+    "threadpoolctl",
 ]
 lisa = [
     "legwork >= 0.4.6",

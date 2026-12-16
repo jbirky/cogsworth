@@ -213,9 +213,11 @@ Dependencies
 
             - :mod:`legwork` for calculating LISA gravitational wave signals
 
-            **Action-based galactic potentials**:
+            **Action-based galactic potentials and calculating actions** (``pip install 'cogsworth[actions]'``):
 
-            - :mod:`agama` for action-based galactic potentials
+            - :mod:`agama` for action-based galactic potentials and calculating actions
+            - :mod:`galpy` for calculating actions
+            - :mod:`threadpoolctl` for limiting the threads used by ``galpy``
 
             **Population synthesis**
 

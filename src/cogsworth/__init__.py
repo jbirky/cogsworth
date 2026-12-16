@@ -5,14 +5,14 @@ __author__ = "Tom Wagg"
 __email__ = "tomjwagg@gmail.com"
 
 _lazy = {
-    "kicks", "pop", "events", "classify", "obs", "plot", "sfh", "utils", "hydro", "interop",
+    "actions", "kicks", "pop", "events", "classify", "obs", "plot", "sfh", "utils", "hydro", "interop",
     "Population", "COMPASPopulation", "CITATIONS", "__bibtex__", "__citation__",
 }
 
 
 def __getattr__(name):
     import importlib
-    if name in ("kicks", "pop", "events", "classify", "obs", "plot", "sfh", "utils", "hydro", "interop"):
+    if name in ("actions", "kicks", "pop", "events", "classify", "obs", "plot", "sfh", "utils", "hydro", "interop"):
         mod = importlib.import_module(f".{name}", __name__)
         globals()[name] = mod
         return mod
